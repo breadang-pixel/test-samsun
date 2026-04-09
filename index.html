@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Samsung Sales Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Bebas+Neue&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#0a0a0f; --surface:#12121a; --surface2:#1a1a26; --surface3:#1e1e2e;
+  --border:#252535; --border2:#35355a;
+  --accent:#1a6cff; --accent2:#00d4a8; --accent3:#ff6b35; --accent4:#f5c518; --accent5:#b06cff;
+  --text:#e8e8f0; --muted:#6b6b88; --dim:#2e2e48;
+  --ai-a:#7c3aed; --ai-b:#1a6cff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans KR',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(26,108,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(26,108,255,0.02) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+
+.app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh}
+
+/* ── Header ── */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:20px 32px;border-bottom:1px solid var(--border);background:rgba(10,10,15,0.85);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+.hdr-left{display:flex;align-items:baseline;gap:14px}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:1.9rem;letter-spacing:0.1em;color:var(--text)}
+.logo span{color:var(--accent)}
+.tagline{font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--accent2);letter-spacing:0.22em;text-transform:uppercase}
+.hdr-right{display:flex;align-items:center;gap:16px}
+.live-time{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--muted)}
+.live-time b{color:var(--accent2)}
+.file-badge{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:4px 10px;font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--accent2)}
+.fbdot{width:5px;height:5px;border-radius:50%;background:var(--accent2);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ── Upload ── */
+.upload-screen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;gap:0}
+.upload-card{background:var(--surface);border:1px dashed var(--border2);border-radius:16px;padding:56px 48px;text-align:center;max-width:520px;width:100%;transition:all 0.25s;position:relative;overflow:hidden;cursor:pointer}
+.upload-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(26,108,255,0.05),transparent 60%);pointer-events:none}
+.upload-card:hover,.upload-card.drag-over{border-color:var(--accent);background:rgba(26,108,255,0.04)}
+.upload-icon{font-size:3rem;margin-bottom:16px;display:block;opacity:0.8}
+.upload-title{font-size:1.05rem;font-weight:500;margin-bottom:8px}
+.upload-sub{font-size:0.78rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:20px}
+.upload-btn{padding:10px 28px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:0.85rem;font-weight:500;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:background 0.2s}
+.upload-btn:hover{background:#2a7aff}
+#file-input{display:none}
+
+/* ── Loading ── */
+.loading-bar{display:none;position:fixed;top:0;left:0;right:0;height:2px;z-index:200}
+.loading-bar.active{display:block}
+.loading-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent5));animation:loadAnim 1.4s ease-in-out infinite;width:55%}
+@keyframes loadAnim{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}
+
+/* ── Filter Strip ── */
+}
+.filter-strip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 32px;background:rgba(18,18,26,0.95);border-bottom:1px solid var(--border);backdrop-filter:blur(8px);position:sticky;top:61px;z-index:90}
+.filter-group{display:flex;align-items:center;gap:6px}
+.filter-label-sm{font-family:'DM Mono',monospace;font-size:0.6rem;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;white-space:nowrap}
+.dd-wrap{position:relative}
+.dd-trigger{display:flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:5px 9px;font-size:0.75rem;color:var(--text);cursor:pointer;white-space:nowrap;transition:border-color 0.2s;user-select:none;min-width:100px}
+.dd-trigger:hover,.dd-trigger.open{border-color:var(--accent)}
+.dd-trigger .arrow{font-size:0.55rem;color:var(--muted);margin-left:auto;transition:transform 0.18s}
+.dd-trigger.open .arrow{transform:rotate(180deg)}
+.dd-trigger .badge{background:var(--accent);color:#fff;border-radius:3px;padding:1px 4px;font-size:0.6rem;font-family:'DM Mono',monospace}
+.dd-menu{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:999;background:var(--surface3);border:1px solid var(--border2);border-radius:8px;min-width:170px;max-height:240px;overflow-y:auto;box-shadow:0 14px 44px rgba(0,0,0,0.65);padding:5px 0}
+.dd-menu.open{display:block;animation:dropIn 0.14s ease}
+@keyframes dropIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.dd-actions{display:flex;border-bottom:1px solid var(--border);margin-bottom:3px;padding:4px 8px 7px}
+.dd-actions button{flex:1;background:none;border:none;cursor:pointer;font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);padding:4px 0;border-radius:4px;transition:all 0.13s}
+.dd-actions button:hover{background:var(--border);color:var(--text)}
+.dd-item{display:flex;align-items:center;gap:7px;padding:5px 11px;cursor:pointer;font-size:0.79rem;transition:background 0.1s}
+.dd-item:hover{background:var(--border)}
+.dd-item input[type=checkbox]{width:12px;height:12px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+.dd-item label{cursor:pointer;flex:1;white-space:nowrap}
+.date-inputs{display:flex;align-items:center;gap:5px}
+.date-inputs input[type=date]{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:5px 8px;font-size:0.72rem;color:var(--text);font-family:'DM Mono',monospace;cursor:pointer;outline:none;transition:border-color 0.2s;color-scheme:dark}
+.date-inputs input[type=date]:hover,.date-inputs input[type=date]:focus{border-color:var(--accent)}
+.date-sep{color:var(--muted);font-family:'DM Mono',monospace;font-size:0.7rem}
+.filter-actions{display:flex;gap:7px;margin-left:auto}
+.btn-sm{padding:5px 12px;background:transparent;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:0.75rem;cursor:pointer;transition:all 0.2s;font-family:'Noto Sans KR',sans-serif;white-space:nowrap}
+.btn-sm:hover{border-color:var(--border2);color:var(--text)}
+.filter-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 32px 10px;background:rgba(18,18,26,0.95)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:rgba(26,108,255,0.1);border:1px solid rgba(26,108,255,0.25);border-radius:3px;padding:2px 7px 2px 8px;font-size:0.68rem;color:rgba(140,180,255,0.85);font-family:'DM Mono',monospace}
+.chip-x{cursor:pointer;opacity:0.55;font-size:0.72rem}
+.chip-x:hover{opacity:1}
+
+/* ── Tabs ── */
+.tabs-wrap{padding:0 32px;background:rgba(10,10,15,0.7);border-bottom:1px solid var(--border);position:sticky;top:61px;z-index:89;backdrop-filter:blur(8px)}
+.tabs{display:flex;gap:0;overflow-x:auto}
+.tabs::-webkit-scrollbar{height:0}
+.tab-btn{display:flex;align-items:center;gap:7px;padding:13px 20px;font-size:0.82rem;font-weight:500;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;transition:all 0.2s;white-space:nowrap;font-family:'Noto Sans KR',sans-serif}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--accent)}
+.tab-icon{font-size:0.9rem}
+.tab-num{font-family:'DM Mono',monospace;font-size:0.6rem;background:var(--dim);color:var(--muted);padding:1px 5px;border-radius:3px}
+.tab-btn.active .tab-num{background:rgba(26,108,255,0.2);color:var(--accent)}
+
+/* ── Tab Panels ── */
+.tab-panels{flex:1;padding:28px 32px 60px}
+.tab-panel{display:none}
+.tab-panel.active{display:block;animation:panelIn 0.3s ease}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ── AI Comment Box ── */
+.ai-box{display:flex;align-items:flex-start;gap:14px;background:linear-gradient(135deg,rgba(124,58,237,0.1),rgba(26,108,255,0.07));border:1px solid rgba(124,58,237,0.28);border-radius:10px;padding:14px 18px;margin-bottom:22px;position:relative;overflow:hidden}
+.ai-box::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.5),transparent)}
+.ai-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--ai-a),var(--ai-b));display:flex;align-items:center;justify-content:center;font-size:0.85rem;flex-shrink:0;margin-top:1px}
+.ai-body{flex:1;min-width:0}
+.ai-label{font-family:'DM Mono',monospace;font-size:0.62rem;color:rgba(180,140,255,0.8);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.ai-dot{width:5px;height:5px;border-radius:50%;background:#b06cff;animation:pulse 1.4s infinite}
+.ai-text{font-size:0.87rem;line-height:1.7;color:var(--text)}
+.ai-loading{display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--muted);font-family:'DM Mono',monospace}
+.ai-spinner{width:14px;height:14px;border:2px solid var(--border2);border-top-color:#b06cff;border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Section label ── */
+.sl{font-family:'DM Mono',monospace;font-size:0.63rem;color:var(--muted);letter-spacing:0.2em;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.sl::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── KPI Grid ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:22px}
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:680px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:17px 15px;position:relative;overflow:hidden;transition:border-color 0.2s,transform 0.18s}
+.kpi-card:hover{transform:translateY(-2px);border-color:var(--border2)}
+.kpi-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px}
+.c1::after{background:var(--accent)}.c2::after{background:var(--accent2)}.c3::after{background:var(--accent3)}.c4::after{background:var(--accent4)}.c5::after{background:var(--accent5)}
+.kpi-lbl{font-size:0.67rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.08em;margin-bottom:8px}
+.kpi-val{font-family:'DM Mono',monospace;font-size:1.4rem;font-weight:500;line-height:1;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-sub{font-size:0.67rem;color:var(--muted)}
+
+/* ── Chart Cards ── */
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px}
+.chart-card:hover{border-color:var(--border2)}
+.chart-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.chart-title{font-size:0.86rem;font-weight:500;margin-bottom:2px}
+.chart-sub{font-size:0.67rem;color:var(--muted);font-family:'DM Mono',monospace}
+.chart-tag{font-family:'DM Mono',monospace;font-size:0.6rem;padding:2px 7px;border-radius:4px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
+.chart-wrap{position:relative}
+.chart-wrap canvas{display:block}
+
+/* Grids */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.g-full{grid-column:1/-1}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
+
+/* ── Data Table ── */
+.tbl-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tbl-info{font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--muted)}
+.tbl-info b{color:var(--accent2)}
+.tbl-controls{display:flex;align-items:center;gap:8px}
+.tbl-search{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:0.8rem;color:var(--text);font-family:'Noto Sans KR',sans-serif;outline:none;width:220px;transition:border-color 0.2s}
+.tbl-search::placeholder{color:var(--muted)}
+.tbl-search:focus{border-color:var(--accent)}
+.tbl-pgsz{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:0.78rem;color:var(--text);font-family:'DM Mono',monospace;cursor:pointer;outline:none;color-scheme:dark}
+.tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:0.8rem}
+thead{background:var(--surface2);position:sticky;top:0;z-index:5}
+th{padding:10px 12px;text-align:left;font-family:'DM Mono',monospace;font-size:0.63rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--border);transition:color 0.15s}
+th:hover{color:var(--text)}
+th.sort-asc::after{content:'↑';margin-left:4px;color:var(--accent)}
+th.sort-desc::after{content:'↓';margin-left:4px;color:var(--accent)}
+td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(26,108,255,0.04)}
+.td-num{font-family:'DM Mono',monospace;text-align:right}
+.td-badge{display:inline-block;padding:2px 7px;border-radius:3px;font-family:'DM Mono',monospace;font-size:0.65rem}
+.badge-vip{background:rgba(245,197,24,0.15);color:#f5c518;border:1px solid rgba(245,197,24,0.3)}
+.badge-new{background:rgba(0,212,168,0.12);color:#00d4a8;border:1px solid rgba(0,212,168,0.25)}
+.badge-regular{background:rgba(26,108,255,0.1);color:#6fa8ff;border:1px solid rgba(26,108,255,0.2)}
+.badge-sleep{background:rgba(107,107,136,0.12);color:#6b6b88;border:1px solid var(--border)}
+.tbl-pagination{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:16px;flex-wrap:wrap}
+.pg-btn{padding:5px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;transition:all 0.15s;min-width:32px;text-align:center}
+.pg-btn:hover{border-color:var(--border2);color:var(--text)}
+.pg-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.pg-btn:disabled{opacity:0.35;cursor:not-allowed}
+.pg-ellipsis{color:var(--muted);font-family:'DM Mono',monospace;font-size:0.72rem;padding:0 4px}
+
+/* ── Report placeholder ── */
+.report-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:360px;gap:14px}
+.rp-icon{font-size:3.5rem;opacity:0.4}
+.rp-title{font-size:1.1rem;font-weight:500;color:var(--muted)}
+.rp-sub{font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--dim);letter-spacing:0.1em}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border2)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Loading Bar -->
+<div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+<!-- Header -->
+<header class="hdr">
+  <div class="hdr-left">
+    <span class="logo">SAMSUNG <span>SALES</span></span>
+    <span class="tagline">Analytics Dashboard</span>
+  </div>
+  <div class="hdr-right">
+    <div class="live-time"><b id="live-time">--:--:--</b></div>
+    <div class="file-badge" id="file-badge" style="display:none"><div class="fbdot"></div><span id="file-name">file.xlsx</span></div>
+  </div>
+</header>
+
+<!-- Upload Screen -->
+<div class="upload-screen" id="upload-screen">
+  <div class="upload-card" id="upload-zone">
+    <span class="upload-icon">📊</span>
+    <div class="upload-title">엑셀 파일을 드래그하거나 업로드하세요</div>
+    <div class="upload-sub">.xlsx · .xls 형식 지원</div>
+    <button class="upload-btn" onclick="document.getElementById('file-input').click()">파일 선택</button>
+    <input type="file" id="file-input" accept=".xlsx,.xls">
+  </div>
+</div>
+
+<!-- Dashboard (hidden until file loaded) -->
+<div id="dashboard-wrap" style="display:none;flex:1;display:none;flex-direction:column">
+
+  <!-- Filter Strip -->
+  <div class="filter-strip" id="filter-strip">
+    <!-- dropdowns injected by JS -->
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <span class="filter-label-sm">영업일자</span>
+      <div class="date-inputs">
+        <input type="date" id="date-from">
+        <span class="date-sep">~</span>
+        <input type="date" id="date-to">
+      </div>
+    </div>
+    <div class="filter-actions">
+      <button class="btn-sm" id="btn-reset">초기화</button>
+    </div>
+  </div>
+  <div class="filter-chips" id="filter-chips" style="display:none"></div>
+
+  <!-- Tabs -->
+  <div class="tabs-wrap">
+    <div class="tabs" id="tabs"></div>
+  </div>
+
+  <!-- Tab Panels -->
+  <div class="tab-panels">
+
+    <!-- Tab 1: Overview -->
+    <div class="tab-panel active" id="panel-overview">
+      <div class="sl">AI 인사이트</div>
+      <div class="ai-box" id="ai-overview">
+        <div class="ai-avatar">⭐</div>
+        <div class="ai-body">
+          <div class="ai-label"><div class="ai-dot"></div>Overview Analysis</div>
+          <div class="ai-text ai-loading"><div class="ai-spinner"></div>파일을 업로드하면 AI 분석이 시작됩니다</div>
+        </div>
+      </div>
+      <div class="sl">핵심 지표</div>
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="sl">일별 매출 추이</div>
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div><div class="chart-title">일별 순매출액 추이</div><div class="chart-sub">주문일자 기준 집계</div></div>
+          <span class="chart-tag">DAILY TREND</span>
+        </div>
+        <div class="chart-wrap" style="height:240px"><canvas id="chartDaily"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Tab 2: 채널분석 -->
+    <div class="tab-panel" id="panel-channel">
+      <div class="sl">AI 인사이트</div>
+      <div class="ai-box" id="ai-channel">
+        <div class="ai-avatar">📡</div>
+        <div class="ai-body">
+          <div class="ai-label"><div class="ai-dot"></div>Channel Analysis</div>
+          <div class="ai-text"><div class="ai-loading"><div class="ai-spinner"></div>AI 분석 중...</div></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">채널별 매출 비중</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">CHANNEL MIX</span>
+          </div>
+          <div class="chart-wrap" style="height:320px"><canvas id="chartChannelDoughnut"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">매장별 매출 Top 20</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">TOP STORES</span>
+          </div>
+          <div class="chart-wrap" style="height:320px"><canvas id="chartTopStores"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: 고객분석 -->
+    <div class="tab-panel" id="panel-customer">
+      <div class="sl">AI 인사이트</div>
+      <div class="ai-box" id="ai-customer">
+        <div class="ai-avatar">👥</div>
+        <div class="ai-body">
+          <div class="ai-label"><div class="ai-dot"></div>Customer Analysis</div>
+          <div class="ai-text"><div class="ai-loading"><div class="ai-spinner"></div>AI 분석 중...</div></div>
+        </div>
+      </div>
+      <div class="g3">
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">성별 매출</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">GENDER</span>
+          </div>
+          <div class="chart-wrap" style="height:260px"><canvas id="chartGender"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">연령대별 매출</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">AGE GROUP</span>
+          </div>
+          <div class="chart-wrap" style="height:260px"><canvas id="chartAgeBar"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">거주지역별 매출</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">REGION</span>
+          </div>
+          <div class="chart-wrap" style="height:260px"><canvas id="chartRegion"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 4: 상품분석 -->
+    <div class="tab-panel" id="panel-product">
+      <div class="sl">AI 인사이트</div>
+      <div class="ai-box" id="ai-product">
+        <div class="ai-avatar">📦</div>
+        <div class="ai-body">
+          <div class="ai-label"><div class="ai-dot"></div>Product Analysis</div>
+          <div class="ai-text"><div class="ai-loading"><div class="ai-spinner"></div>AI 분석 중...</div></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">카테고리별 매출</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">CATEGORY</span>
+          </div>
+          <div class="chart-wrap" style="height:320px"><canvas id="chartCategoryDoughnut"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-hdr">
+            <div><div class="chart-title">프리미엄 등급별 매출</div><div class="chart-sub">순매출액 기준</div></div>
+            <span class="chart-tag">PREMIUM TIER</span>
+          </div>
+          <div class="chart-wrap" style="height:320px"><canvas id="chartPremiumBar"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 5: 데이터상세 -->
+    <div class="tab-panel" id="panel-data">
+      <div class="tbl-toolbar">
+        <div class="tbl-info" id="tbl-info">데이터를 불러오는 중...</div>
+        <div class="tbl-controls">
+          <input type="text" class="tbl-search" id="tbl-search" placeholder="검색 (고객명, 상품명, 주문번호...)">
+          <select class="tbl-pgsz" id="tbl-pgsz">
+            <option value="50">50행</option>
+            <option value="100">100행</option>
+          </select>
+        </div>
+      </div>
+      <div class="tbl-wrap"><table id="data-table"><thead id="tbl-head"></thead><tbody id="tbl-body"></tbody></table></div>
+      <div class="tbl-pagination" id="tbl-pagination"></div>
+    </div>
+
+    <!-- Tab 6: 보고서 -->
+    <div class="tab-panel" id="panel-report">
+      <div class="report-placeholder">
+        <div class="rp-icon">📋</div>
+        <div class="rp-title">보고서 기능 준비 중</div>
+        <div class="rp-sub">STEP 4에서 추가 예정</div>
+      </div>
+    </div>
+
+  </div><!-- /tab-panels -->
+</div><!-- /dashboard-wrap -->
+
+</div><!-- /app -->
+
+<script>
+// ────────────────────────────────────────────
+// Constants & State
+// ────────────────────────────────────────────
+const PALETTE = ['#1a6cff','#00d4a8','#ff6b35','#f5c518','#b06cff','#ff3f6b','#00b8d9','#6bcb77','#ffd166','#ef476f','#06d6a0','#118ab2'];
+const COL = { net:'순매출액', total:'총매출액', discount:'할인액', channel:'채널', category:'카테고리', member:'회원구분', age:'연령대', premium:'프리미엄', orderDate:'주문일자', bizDate:'영업일자', store:'통합매장명', customer:'고객ID', gender:'성별', region:'거주지역' };
+const FILTER_DEFS = [
+  { id:'gender',   label:'성별',     col: COL.gender   },
+  { id:'age',      label:'연령대',   col: COL.age       },
+  { id:'channel',  label:'채널',     col: COL.channel   },
+  { id:'category', label:'카테고리', col: COL.category  },
+  { id:'region',   label:'거주지역', col: COL.region    },
+  { id:'premium',  label:'프리미엄', col: COL.premium   },
+];
+const TAB_DEFS = [
+  { id:'overview',  label:'Overview',   icon:'📊', num:'' },
+  { id:'channel',   label:'채널분석',   icon:'📡', num:'' },
+  { id:'customer',  label:'고객분석',   icon:'👥', num:'' },
+  { id:'product',   label:'상품분석',   icon:'📦', num:'' },
+  { id:'data',      label:'데이터상세', icon:'🗃️',  num:'' },
+  { id:'report',    label:'보고서',     icon:'📋', num:'STEP4' },
+];
+
+let allData = [];
+let filterState = {};
+let optionsMap = {};
+let minBizDate = null, maxBizDate = null, dateFrom = null, dateTo = null;
+let charts = {};
+let debounceTimer = null;
+let currentTab = 'overview';
+let aiDoneMap = {};  // { tabId: bool }
+// Table state
+let tblData = [], tblFiltered = [], tblPage = 1, tblPageSize = 50, tblSortCol = null, tblSortDir = 1, tblSearch = '';
+const TBL_COLS = [
+  {key:'주문번호',label:'주문번호'}, {key:'주문일자',label:'주문일자'}, {key:'성별',label:'성별'}, {key:'연령대',label:'연령대'},
+  {key:'회원구분',label:'회원구분'}, {key:'채널',label:'채널'}, {key:'카테고리',label:'카테고리'},
+  {key:'프리미엄',label:'프리미엄'}, {key:'상품명',label:'상품명'},{key:'수량',label:'수량'},
+  {key:'총매출액',label:'총매출액'},{key:'할인액',label:'할인액'},{key:'순매출액',label:'순매출액'},
+  {key:'통합매장명',label:'매장명'},{key:'거주지역',label:'거주지역'},
+];
+
+// ────────────────────────────────────────────
+// Time
+// ────────────────────────────────────────────
+function tick(){ document.getElementById('live-time').textContent = new Date().toLocaleString('ko-KR',{hour12:false}); }
+tick(); setInterval(tick,1000);
+
+// ────────────────────────────────────────────
+// Upload
+// ────────────────────────────────────────────
+const zone = document.getElementById('upload-zone');
+const finp  = document.getElementById('file-input');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); processFile(e.dataTransfer.files[0]); });
+finp.addEventListener('change', e => { if(e.target.files[0]) processFile(e.target.files[0]); });
+
+function processFile(file) {
+  document.getElementById('loading-bar').classList.add('active');
+  document.getElementById('file-name').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, {type:'binary', cellDates:true});
+    allData = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''});
+    document.getElementById('loading-bar').classList.remove('active');
+    initDashboard();
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ────────────────────────────────────────────
+// Init
+// ────────────────────────────────────────────
+function initDashboard() {
+  FILTER_DEFS.forEach(f => {
+    const vals = [...new Set(allData.map(r => String(r[f.col]||'').trim()).filter(Boolean))].sort();
+    optionsMap[f.id] = vals;
+    filterState[f.id] = new Set(vals);
+  });
+  const dates = allData.map(r => parseDate(r[COL.bizDate])).filter(d=>d&&!isNaN(d));
+  if(dates.length) {
+    minBizDate = new Date(Math.min(...dates));
+    maxBizDate = new Date(Math.max(...dates));
+    dateFrom = minBizDate; dateTo = maxBizDate;
+    const tf = document.getElementById('date-from');
+    const tt = document.getElementById('date-to');
+    tf.value = toISO(minBizDate); tt.value = toISO(maxBizDate);
+    tf.min = toISO(minBizDate); tf.max = toISO(maxBizDate);
+    tt.min = toISO(minBizDate); tt.max = toISO(maxBizDate);
+  }
+  buildFilterUI();
+  buildTabs();
+  document.getElementById('btn-reset').addEventListener('click', resetFilters);
+  document.getElementById('upload-screen').style.display = 'none';
+  const dw = document.getElementById('dashboard-wrap');
+  dw.style.display = 'flex';
+  dw.style.flexDirection = 'column';
+  document.getElementById('file-badge').style.display = 'flex';
+  scheduleRender();
+}
+
+// ────────────────────────────────────────────
+// Tabs
+// ────────────────────────────────────────────
+function buildTabs() {
+  const container = document.getElementById('tabs');
+  TAB_DEFS.forEach(t => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (t.id === currentTab ? ' active' : '');
+    btn.dataset.tab = t.id;
+    btn.innerHTML = `<span class="tab-icon">${t.icon}</span>${t.label}${t.num ? `<span class="tab-num">${t.num}</span>` : ''}`;
+    btn.addEventListener('click', () => switchTab(t.id));
+    container.appendChild(btn);
+  });
+}
+
+function switchTab(id) {
+  if(id === currentTab) return;
+  currentTab = id;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${id}`));
+  scheduleRender();
+}
+
+// ────────────────────────────────────────────
+// Filter UI
+// ────────────────────────────────────────────
+function buildFilterUI() {
+  const strip = document.getElementById('filter-strip');
+  const dateDiv = strip.querySelector('div[style]');
+  FILTER_DEFS.forEach(f => {
+    const grp = document.createElement('div');
+    grp.className = 'filter-group';
+    grp.innerHTML = `<span class="filter-label-sm">${f.label}</span>`;
+    const ddw = document.createElement('div'); ddw.className = 'dd-wrap';
+    const trig = document.createElement('div');
+    trig.className = 'dd-trigger'; trig.id = `trig-${f.id}`;
+    trig.innerHTML = `<span class="trig-text">전체(${optionsMap[f.id].length})</span><span class="arrow">▼</span>`;
+    const menu = document.createElement('div'); menu.className = 'dd-menu'; menu.id = `menu-${f.id}`;
+    const acts = document.createElement('div'); acts.className = 'dd-actions';
+    const ba = document.createElement('button'); ba.textContent='전체 선택'; ba.addEventListener('click',e=>{e.stopPropagation();selAll(f.id,true);});
+    const bn = document.createElement('button'); bn.textContent='전체 해제'; bn.addEventListener('click',e=>{e.stopPropagation();selAll(f.id,false);});
+    acts.appendChild(ba); acts.appendChild(bn); menu.appendChild(acts);
+    optionsMap[f.id].forEach(v => {
+      const item = document.createElement('div'); item.className='dd-item';
+      const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=true; cb.id=`cb-${f.id}-${v}`;
+      cb.addEventListener('change',()=>{ if(cb.checked) filterState[f.id].add(v); else filterState[f.id].delete(v); updTrig(f.id); scheduleRender(); });
+      const lbl = document.createElement('label'); lbl.htmlFor=cb.id; lbl.textContent=v;
+      item.appendChild(cb); item.appendChild(lbl); menu.appendChild(item);
+    });
+    trig.addEventListener('click',e=>{e.stopPropagation();toggleDD(f.id);});
+    ddw.appendChild(trig); ddw.appendChild(menu); grp.appendChild(ddw);
+    strip.insertBefore(grp, dateDiv);
+  });
+  document.addEventListener('click',()=>closeAllDD());
+  document.getElementById('date-from').addEventListener('change',e=>{dateFrom=e.target.value?new Date(e.target.value):minBizDate;scheduleRender();});
+  document.getElementById('date-to').addEventListener('change',e=>{dateTo=e.target.value?new Date(e.target.value):maxBizDate;scheduleRender();});
+}
+
+function toggleDD(id) { const isOpen=document.getElementById(`menu-${id}`).classList.contains('open'); closeAllDD(); if(!isOpen){document.getElementById(`menu-${id}`).classList.add('open');document.getElementById(`trig-${id}`).classList.add('open');} }
+function closeAllDD() { document.querySelectorAll('.dd-menu').forEach(m=>m.classList.remove('open')); document.querySelectorAll('.dd-trigger').forEach(t=>t.classList.remove('open')); }
+
+function selAll(id, on) {
+  optionsMap[id].forEach(v=>{const cb=document.getElementById(`cb-${id}-${v}`);if(cb)cb.checked=on;if(on)filterState[id].add(v);else filterState[id].delete(v);});
+  updTrig(id); scheduleRender();
+}
+function updTrig(id) {
+  const tot=optionsMap[id].length, sel=filterState[id].size;
+  const trig=document.getElementById(`trig-${id}`);
+  const sp=trig.querySelector('.trig-text');
+  let b=trig.querySelector('.badge');
+  if(sel===tot){sp.textContent=`전체(${tot})`;if(b)b.remove();}
+  else if(sel===0){sp.textContent='선택없음';if(b)b.remove();}
+  else{sp.textContent=`${sel}/${tot}`;if(!b){b=document.createElement('span');b.className='badge';trig.insertBefore(b,trig.querySelector('.arrow'));}b.textContent=sel;}
+}
+function resetFilters() {
+  FILTER_DEFS.forEach(f=>{filterState[f.id]=new Set(optionsMap[f.id]);optionsMap[f.id].forEach(v=>{const cb=document.getElementById(`cb-${f.id}-${v}`);if(cb)cb.checked=true;});updTrig(f.id);});
+  if(minBizDate){document.getElementById('date-from').value=toISO(minBizDate);document.getElementById('date-to').value=toISO(maxBizDate);dateFrom=minBizDate;dateTo=maxBizDate;}
+  aiDoneMap={}; scheduleRender();
+}
+
+function renderChips() {
+  const c=document.getElementById('filter-chips'); c.innerHTML='';
+  let any=false;
+  FILTER_DEFS.forEach(f=>{const tot=optionsMap[f.id].length,sel=filterState[f.id].size;if(sel<tot){any=true;[...filterState[f.id]].forEach(v=>{const ch=mkChip(`${f.label}:${v}`,()=>{filterState[f.id].delete(v);const cb=document.getElementById(`cb-${f.id}-${v}`);if(cb)cb.checked=false;updTrig(f.id);scheduleRender();});c.appendChild(ch);});}});
+  if(minBizDate&&(dateFrom>minBizDate||dateTo<maxBizDate)){any=true;const ch=mkChip(`날짜:${toISO(dateFrom)}~${toISO(dateTo)}`,()=>{document.getElementById('date-from').value=toISO(minBizDate);document.getElementById('date-to').value=toISO(maxBizDate);dateFrom=minBizDate;dateTo=maxBizDate;scheduleRender();});c.appendChild(ch);}
+  c.style.display=any?'flex':'none';
+}
+function mkChip(text,onRemove){const ch=document.createElement('div');ch.className='chip';ch.innerHTML=`${text} <span class="chip-x">✕</span>`;ch.querySelector('.chip-x').addEventListener('click',onRemove);return ch;}
+
+// ────────────────────────────────────────────
+// Data Helpers
+// ────────────────────────────────────────────
+function getFiltered() {
+  return allData.filter(r=>{
+    for(const f of FILTER_DEFS){if(!filterState[f.id].has(String(r[f.col]||'').trim()))return false;}
+    if(dateFrom||dateTo){const d=parseDate(r[COL.bizDate]);if(!d||isNaN(d))return false;if(dateFrom&&d<dateFrom)return false;if(dateTo){const e=new Date(dateTo);e.setHours(23,59,59,999);if(d>e)return false;}}
+    return true;
+  });
+}
+function parseDate(v){if(!v)return null;if(v instanceof Date)return v;const d=new Date(v);return isNaN(d)?null:d;}
+function toISO(d){return d.toISOString().slice(0,10);}
+function grpSum(data,k,vk){const m={};data.forEach(r=>{const key=String(r[k]||'').trim()||'미분류';m[key]=(m[key]||0)+(parseFloat(r[vk])||0);});return m;}
+function grpCnt(data,k){const m={};data.forEach(r=>{const key=String(r[k]||'').trim()||'미분류';m[key]=(m[key]||0)+1;});return m;}
+const fmt=n=>{if(n>=1e8)return(n/1e8).toFixed(1)+'억';if(n>=1e4)return Math.round(n/1e4).toLocaleString()+'만';return n.toLocaleString();};
+function fmtN(n){return+(n/1e8).toFixed(2);}
+
+Chart.defaults.color='#6b6b88';
+Chart.defaults.font.family="'DM Mono', monospace";
+Chart.defaults.font.size=11;
+Chart.defaults.plugins.legend.labels.boxWidth=11;
+Chart.defaults.plugins.legend.labels.padding=13;
+
+function upsert(id,type,data,opts){
+  if(charts[id]){charts[id].data=data;Object.assign(charts[id].options,opts);charts[id].update('none');}
+  else{charts[id]=new Chart(document.getElementById(id),{type,data,options:opts});}
+}
+
+// ────────────────────────────────────────────
+// Debounce Render
+// ────────────────────────────────────────────
+function scheduleRender(){clearTimeout(debounceTimer);debounceTimer=setTimeout(()=>{const d=getFiltered();renderChips();renderTab(currentTab,d);},150);}
+
+function renderTab(tab, data) {
+  if(tab==='overview')   renderOverview(data);
+  else if(tab==='channel')  renderChannel(data);
+  else if(tab==='customer') renderCustomer(data);
+  else if(tab==='product')  renderProduct(data);
+  else if(tab==='data')     renderDataTable(data);
+}
+
+// ────────────────────────────────────────────
+// Tab 1: Overview
+// ────────────────────────────────────────────
+function renderOverview(data) {
+  const net=data.reduce((s,r)=>s+(parseFloat(r[COL.net])||0),0);
+  const gross=data.reduce((s,r)=>s+(parseFloat(r[COL.total])||0),0);
+  const disc=data.reduce((s,r)=>s+(parseFloat(r[COL.discount])||0),0);
+  const cnt=data.length, custs=new Set(data.map(r=>r[COL.customer])).size, avg=cnt?net/cnt:0, dr=gross?disc/gross*100:0;
+  document.getElementById('kpi-grid').innerHTML=[
+    {l:'총 순매출액',v:fmt(net)+'원',s:net.toLocaleString()+'원',c:'c1'},
+    {l:'총 거래 건수',v:cnt.toLocaleString()+'건',s:`평균 ${fmt(avg)}원/건`,c:'c2'},
+    {l:'평균 할인율',v:dr.toFixed(1)+'%',s:`할인 ${fmt(disc)}원`,c:'c3'},
+    {l:'고객 수',v:custs.toLocaleString()+'명',s:`거래 ${cnt.toLocaleString()}건`,c:'c4'},
+    {l:'건당 평균 매출',v:fmt(avg)+'원',s:Math.round(avg).toLocaleString()+'원',c:'c5'},
+  ].map(k=>`<div class="kpi-card ${k.c}"><div class="kpi-lbl">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-sub">${k.s}</div></div>`).join('');
+
+  // Daily chart
+  const dayMap={};
+  data.forEach(r=>{const d=parseDate(r[COL.orderDate]);if(!d||isNaN(d))return;const key=toISO(d);dayMap[key]=(dayMap[key]||0)+(parseFloat(r[COL.net])||0);});
+  const days=Object.keys(dayMap).sort();
+  upsert('chartDaily','line',{
+    labels:days,
+    datasets:[{label:'순매출액(억원)',data:days.map(d=>fmtN(dayMap[d])),borderColor:'#1a6cff',backgroundColor:'rgba(26,108,255,0.07)',borderWidth:1.5,pointRadius:0,pointHoverRadius:4,fill:true,tension:0.3}]
+  },{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y}억원`}}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{maxTicksLimit:16,maxRotation:45}},y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{callback:v=>v+'억'}}}
+  });
+
+  // AI
+  if(!aiDoneMap['overview']) {
+    const catMap=grpSum(data,COL.category,COL.net);
+    const topCat=Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${k}(${fmt(v)}원)`).join(',');
+    const stats=`거래${cnt}건,순매출${fmt(net)}원,할인율${dr.toFixed(1)}%,건당평균${fmt(avg)}원,고객${custs}명,상위카테고리:${topCat}`;
+    callAI('ai-overview', '전체 판매 데이터를 분석하여 주목할 비즈니스 인사이트를 1~2문장으로 알려주세요.', stats, ()=>{aiDoneMap['overview']=true;});
+  }
+}
+
+// ────────────────────────────────────────────
+// Tab 2: Channel
+// ────────────────────────────────────────────
+function renderChannel(data) {
+  const chMap=grpSum(data,COL.channel,COL.net);
+  const chL=Object.keys(chMap).sort((a,b)=>chMap[b]-chMap[a]);
+  const chV=chL.map(k=>fmtN(chMap[k]));
+  upsert('chartChannelDoughnut','doughnut',{
+    labels:chL,
+    datasets:[{data:chV,backgroundColor:PALETTE.slice(0,chL.length),borderColor:'#12121a',borderWidth:3,hoverOffset:10}]
+  },{
+    responsive:true,maintainAspectRatio:false,cutout:'58%',
+    plugins:{legend:{position:'bottom',labels:{color:'#6b6b88',padding:12}},tooltip:{callbacks:{label:ctx=>{const tot=chV.reduce((a,b)=>a+b,0);return ` ${ctx.parsed}억원 (${(ctx.parsed/tot*100).toFixed(1)}%)`;}}}}
+  });
+
+  const stMap=grpSum(data,COL.store,COL.net);
+  const stSort=Object.entries(stMap).sort((a,b)=>b[1]-a[1]).slice(0,20);
+  upsert('chartTopStores','bar',{
+    labels:stSort.map(x=>x[0]),
+    datasets:[{label:'순매출액(억원)',data:stSort.map(x=>fmtN(x[1])),backgroundColor:stSort.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderColor:stSort.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1,borderRadius:3}]
+  },{
+    indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x}억원`}}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{callback:v=>v+'억'}},y:{grid:{display:false},ticks:{font:{size:10}}}}
+  });
+
+  if(!aiDoneMap['channel']) {
+    const topCh=Object.entries(chMap).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const topSt=stSort.slice(0,5).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const stats=`채널별매출:${topCh}. 상위매장:${topSt}`;
+    callAI('ai-channel','채널별 매출 데이터를 분석하여 주목할 점을 1~2문장으로 알려주세요.',stats,()=>{aiDoneMap['channel']=true;});
+  }
+}
+
+// ────────────────────────────────────────────
+// Tab 3: Customer
+// ────────────────────────────────────────────
+function renderCustomer(data) {
+  // Gender doughnut
+  const genMap=grpSum(data,COL.gender,COL.net);
+  const genL=Object.keys(genMap);
+  upsert('chartGender','doughnut',{
+    labels:genL,
+    datasets:[{data:genL.map(k=>fmtN(genMap[k])),backgroundColor:['#1a6cff','#ff6b35'],borderColor:'#12121a',borderWidth:3,hoverOffset:8}]
+  },{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:ctx=>{const tot=genL.map(k=>fmtN(genMap[k])).reduce((a,b)=>a+b,0);return ` ${ctx.parsed}억 (${(ctx.parsed/tot*100).toFixed(1)}%)`;}}}}});
+
+  // Age bar
+  const ageOrder=['10대','20대','30대','40대','50대','60대','70대'];
+  const ageMap=grpSum(data,COL.age,COL.net);
+  const ageL=ageOrder.filter(a=>ageMap[a]!==undefined);
+  upsert('chartAgeBar','bar',{
+    labels:ageL,
+    datasets:[{label:'순매출액(억)',data:ageL.map(a=>fmtN(ageMap[a])),backgroundColor:'#f5c518aa',borderColor:'#f5c518',borderWidth:1,borderRadius:4}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y}억원`}}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{callback:v=>v+'억'}}}});
+
+  // Region bar
+  const regMap=grpSum(data,COL.region,COL.net);
+  const regSort=Object.entries(regMap).sort((a,b)=>b[1]-a[1]);
+  upsert('chartRegion','bar',{
+    labels:regSort.map(x=>x[0]),
+    datasets:[{label:'순매출액(억)',data:regSort.map(x=>fmtN(x[1])),backgroundColor:'#00d4a8aa',borderColor:'#00d4a8',borderWidth:1,borderRadius:4}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y}억원`}}},scales:{x:{grid:{display:false},ticks:{maxRotation:45,font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{callback:v=>v+'억'}}}});
+
+  if(!aiDoneMap['customer']) {
+    const topAge=Object.entries(ageMap).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const gStr=Object.entries(genMap).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const topReg=regSort.slice(0,5).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const stats=`성별:${gStr}. 연령대:${topAge}. 상위지역:${topReg}`;
+    callAI('ai-customer','고객 세그먼트별 특징을 분석하여 1~2문장으로 알려주세요.',stats,()=>{aiDoneMap['customer']=true;});
+  }
+}
+
+// ────────────────────────────────────────────
+// Tab 4: Product
+// ────────────────────────────────────────────
+function renderProduct(data) {
+  const catMap=grpSum(data,COL.category,COL.net);
+  const catL=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
+  upsert('chartCategoryDoughnut','doughnut',{
+    labels:catL,
+    datasets:[{data:catL.map(k=>fmtN(catMap[k])),backgroundColor:PALETTE.slice(0,catL.length),borderColor:'#12121a',borderWidth:3,hoverOffset:8}]
+  },{responsive:true,maintainAspectRatio:false,cutout:'50%',plugins:{legend:{position:'bottom',labels:{padding:10}},tooltip:{callbacks:{label:ctx=>{const tot=catL.map(k=>fmtN(catMap[k])).reduce((a,b)=>a+b,0);return ` ${ctx.parsed}억 (${(ctx.parsed/tot*100).toFixed(1)}%)`;}}}}});
+
+  const premMap=grpSum(data,COL.premium,COL.net);
+  const premSort=Object.entries(premMap).sort((a,b)=>b[1]-a[1]);
+  upsert('chartPremiumBar','bar',{
+    labels:premSort.map(x=>x[0]),
+    datasets:[{label:'순매출액(억)',data:premSort.map(x=>fmtN(x[1])),backgroundColor:premSort.map((_,i)=>PALETTE[i%PALETTE.length]+'bb'),borderColor:premSort.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1,borderRadius:4}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y}억원`}}},scales:{x:{grid:{display:false},ticks:{maxRotation:30}},y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{callback:v=>v+'억'}}}});
+
+  if(!aiDoneMap['product']) {
+    const topCat=Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const topPrem=premSort.slice(0,4).map(([k,v])=>`${k}:${fmt(v)}원`).join(', ');
+    const stats=`카테고리:${topCat}. 프리미엄등급:${topPrem}`;
+    callAI('ai-product','상품 카테고리와 프리미엄 등급별 성과를 분석하여 1~2문장으로 알려주세요.',stats,()=>{aiDoneMap['product']=true;});
+  }
+}
+
+// ────────────────────────────────────────────
+// Tab 5: Data Table
+// ────────────────────────────────────────────
+function renderDataTable(data) {
+  tblData = data;
+  tblPage = 1;
+  applyTableFilter();
+}
+
+function applyTableFilter() {
+  const q = tblSearch.toLowerCase();
+  tblFiltered = q
+    ? tblData.filter(r => TBL_COLS.some(c => String(r[c.key]||'').toLowerCase().includes(q)))
+    : [...tblData];
+  if(tblSortCol) {
+    tblFiltered.sort((a,b)=>{
+      let av=a[tblSortCol]||'', bv=b[tblSortCol]||'';
+      const an=parseFloat(av), bn=parseFloat(bv);
+      if(!isNaN(an)&&!isNaN(bn)) return(an-bn)*tblSortDir;
+      return String(av).localeCompare(String(bv),'ko')*tblSortDir;
+    });
+  }
+  renderTablePage();
+}
+
+function renderTablePage() {
+  const total=tblFiltered.length, start=(tblPage-1)*tblPageSize, end=Math.min(start+tblPageSize,total);
+  const page=tblFiltered.slice(start,end);
+
+  // Info
+  document.getElementById('tbl-info').innerHTML=`총 <b>${total.toLocaleString()}</b>건 중 <b>${start+1}–${end}</b>건 표시`;
+
+  // Head
+  document.getElementById('tbl-head').innerHTML='<tr>'+TBL_COLS.map(c=>{
+    const sc=tblSortCol===c.key, cls=sc?(tblSortDir===1?'sort-asc':'sort-desc'):'';
+    return `<th class="${cls}" data-col="${c.key}">${c.label}</th>`;
+  }).join('')+'</tr>';
+  document.querySelectorAll('#tbl-head th').forEach(th=>{
+    th.addEventListener('click',()=>{
+      if(tblSortCol===th.dataset.col)tblSortDir*=-1;else{tblSortCol=th.dataset.col;tblSortDir=1;}
+      tblPage=1; applyTableFilter();
+    });
+  });
+
+  // Body
+  const NUM_COLS=['수량','총매출액','할인액','순매출액'];
+  const memberBadge={VIP:'badge-vip',신규:'badge-new',정규:'badge-regular',휴면:'badge-sleep'};
+  document.getElementById('tbl-body').innerHTML=page.map(r=>'<tr>'+TBL_COLS.map(c=>{
+    let v=r[c.key]??'';
+    if(c.key==='주문일자'&&v instanceof Date) v=toISO(v);
+    if(c.key==='회원구분'&&memberBadge[v]) return `<td><span class="td-badge ${memberBadge[v]}">${v}</span></td>`;
+    if(NUM_COLS.includes(c.key)) return `<td class="td-num">${Number(v)?Number(v).toLocaleString():v}</td>`;
+    return `<td>${v}</td>`;
+  }).join('')+'</tr>').join('');
+
+  // Pagination
+  const pages=Math.ceil(total/tblPageSize);
+  const pag=document.getElementById('tbl-pagination');
+  if(pages<=1){pag.innerHTML='';return;}
+  let html='';
+  html+=`<button class="pg-btn" ${tblPage===1?'disabled':''} onclick="goPage(${tblPage-1})">‹</button>`;
+  const range=getPageRange(tblPage,pages);
+  let prev=null;
+  range.forEach(p=>{
+    if(prev!==null&&p-prev>1)html+=`<span class="pg-ellipsis">…</span>`;
+    html+=`<button class="pg-btn ${p===tblPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    prev=p;
+  });
+  html+=`<button class="pg-btn" ${tblPage===pages?'disabled':''} onclick="goPage(${tblPage+1})">›</button>`;
+  pag.innerHTML=html;
+}
+
+function getPageRange(cur,total){
+  if(total<=7)return Array.from({length:total},(_,i)=>i+1);
+  const s=new Set([1,2,cur-1,cur,cur+1,total-1,total]);
+  return [...s].filter(p=>p>=1&&p<=total).sort((a,b)=>a-b);
+}
+function goPage(p){tblPage=p;renderTablePage();}
+
+// Table search & page size
+document.getElementById('tbl-search').addEventListener('input',e=>{tblSearch=e.target.value;tblPage=1;clearTimeout(debounceTimer);debounceTimer=setTimeout(applyTableFilter,150);});
+document.getElementById('tbl-pgsz').addEventListener('change',e=>{tblPageSize=+e.target.value;tblPage=1;renderTablePage();});
+
+// ────────────────────────────────────────────
+// AI
+// ────────────────────────────────────────────
+async function callAI(boxId, prompt, stats, onDone) {
+  const box = document.getElementById(boxId);
+  const textEl = box.querySelector('.ai-text');
+  textEl.innerHTML = `<div class="ai-loading"><div class="ai-spinner"></div>AI 분석 중...</div>`;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:'당신은 삼성 판매 데이터 전문 애널리스트입니다. 주어진 수치를 바탕으로 비즈니스 인사이트를 한국어로 2문장 이내로 간결하게 제공하세요. 수치를 구체적으로 인용하고 실행 가능한 시사점을 포함하세요.',
+        messages:[{role:'user',content:`${prompt}\n\n데이터: ${stats}`}]
+      })
+    });
+    const d = await res.json();
+    const txt = d?.content?.[0]?.text || '분석 결과를 가져올 수 없습니다.';
+    textEl.textContent = txt;
+    if(onDone) onDone();
+  } catch(err) {
+    textEl.innerHTML = `<span style="color:#ff6b35">오류: ${err.message}</span>`;
+  }
+}
+</script>
+</body>
+</html>
